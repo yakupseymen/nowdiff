@@ -31,7 +31,6 @@ cat <<EOF
 class Nowdiff < Formula
   desc "See what changed while you work"
   homepage "https://github.com/${REPO}"
-  version "${VERSION}"
   license "MIT"
 
   on_macos do
