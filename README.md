@@ -1,5 +1,10 @@
 # nowdiff
 
+[![CI](https://github.com/yakupseymen/nowdiff/actions/workflows/ci.yml/badge.svg)](https://github.com/yakupseymen/nowdiff/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/yakupseymen/nowdiff)](https://github.com/yakupseymen/nowdiff/releases/latest)
+[![npm](https://img.shields.io/npm/v/@yakupseymen/nowdiff)](https://www.npmjs.com/package/@yakupseymen/nowdiff)
+[![License: MIT](https://img.shields.io/github/license/yakupseymen/nowdiff)](LICENSE)
+
 **See exactly what changed while you work.** `nowdiff` is a tiny, fast TUI that
 sits beside your editor or coding agent and shows every file that changed,
 with a live diff preview. It needs no commit, no staging area, and no upfront
