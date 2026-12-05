@@ -382,7 +382,6 @@ func (s *Scanner) readState(abs, rel string, initial os.FileInfo, prev *core.Fil
 		}
 		if after.Size() != before.Size() || !after.ModTime().Equal(before.ModTime()) {
 			lastErr = fmt.Errorf("%s changed while scanning", rel)
-			info = after
 			continue
 		}
 
