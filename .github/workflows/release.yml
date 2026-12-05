@@ -4,10 +4,10 @@ on:
   push:
     tags:
       - "v*"
-  workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: release
@@ -39,3 +39,11 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Dispatch npm and homebrew
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh workflow run npm.yml --repo "$GITHUB_REPOSITORY" -f tag="$TAG"
+          gh workflow run homebrew.yml --repo "$GITHUB_REPOSITORY" -f tag="$TAG"
