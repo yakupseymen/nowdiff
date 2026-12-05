@@ -1,5 +1,5 @@
 {
-  "name": "nowdiff",
+  "name": "@yakupseymen/nowdiff",
   "version": "0.0.0",
   "description": "See what changed while you work — a live TUI diff for your working tree.",
   "license": "MIT",

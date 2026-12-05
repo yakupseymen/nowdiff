@@ -42,9 +42,9 @@ brew install yakupseymen/tap/nowdiff
 ### npm
 
 ```sh
-npx nowdiff@latest
+npx @yakupseymen/nowdiff@latest
 # or
-npm install -g nowdiff
+npm install -g @yakupseymen/nowdiff
 ```
 
 The npm package is a small shim; the correct prebuilt binary for your platform

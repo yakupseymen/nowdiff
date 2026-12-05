@@ -5,9 +5,9 @@ executable lives in a platform-specific optional dependency, so there is no
 post-install download.
 
 ```sh
-npx nowdiff@latest
+npx @yakupseymen/nowdiff@latest
 # or
-npm install -g nowdiff
+npm install -g @yakupseymen/nowdiff
 ```
 
 See the [main README](https://github.com/yakupseymen/nowdiff) for usage, keys,

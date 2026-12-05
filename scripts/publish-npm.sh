@@ -32,11 +32,24 @@ package_name() {
   fi
 }
 
+version_exists() {
+  local name="$1"
+  npm view "${name}@${VERSION}" version >/dev/null 2>&1
+}
+
 publish_platform() {
   local goos="$1" goarch="$2" plat="$3" ext="$4"
   local archive="nowdiff_${VERSION}_${goos}_${goarch}.${ext}"
   local dir="$WORK/$plat"
   local unpack="$WORK/unpack-$plat"
+
+  local name
+  name="$(package_name "$plat")"
+
+  if version_exists "$name"; then
+    echo "Skipping $name@$VERSION (already published)"
+    return 0
+  fi
 
   mkdir -p "$dir/bin" "$unpack"
 
@@ -48,9 +61,6 @@ publish_platform() {
     cp "$unpack/nowdiff" "$dir/bin/nowdiff"
     chmod +x "$dir/bin/nowdiff"
   fi
-
-  local name
-  name="$(package_name "$plat")"
 
   node - "$dir/package.json" "$name" "$VERSION" "$goos" "$goarch" <<'NODE'
 const fs = require("node:fs");
@@ -108,7 +118,13 @@ for (const plat of platforms) {
 fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
 NODE
 
-echo "Publishing nowdiff@$VERSION"
-(cd "$ROOT" && npm publish --provenance --access public)
+ROOT_NAME="$(node -e 'process.stdout.write(require(process.argv[1]).name)' "$ROOT/package.json")"
+
+echo "Publishing $ROOT_NAME@$VERSION"
+if version_exists "$ROOT_NAME"; then
+  echo "Skipping $ROOT_NAME@$VERSION (already published)"
+else
+  (cd "$ROOT" && npm publish --provenance --access public)
+fi
 
 echo "npm publish complete"
