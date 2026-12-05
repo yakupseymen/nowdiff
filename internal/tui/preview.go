@@ -16,6 +16,7 @@ import (
 	"github.com/yakupseymen/nowdiff/internal/engine"
 	"github.com/yakupseymen/nowdiff/internal/imageproto"
 	"github.com/yakupseymen/nowdiff/internal/preview"
+	"github.com/yakupseymen/nowdiff/internal/sanitize"
 	"github.com/yakupseymen/nowdiff/internal/snapshot"
 )
 
@@ -321,11 +322,11 @@ func fullFile(data []byte) ([]diff.Line, bool) {
 func previewHeader(st previewState) string {
 	c := st.change
 	if c == nil {
-		return st.path
+		return sanitize.Text(st.path)
 	}
-	parts := []string{st.path}
+	parts := []string{sanitize.Text(st.path)}
 	if c.Status == core.StatusRenamed && c.OldPath != "" {
-		parts = append(parts, "from "+c.OldPath)
+		parts = append(parts, "from "+sanitize.Text(c.OldPath))
 	}
 	if c.Binary {
 		if imageproto.IsImage(st.path) {
@@ -352,7 +353,7 @@ func binaryDetails(c *core.Change) string {
 	if name == "" {
 		name = "unknown"
 	}
-	return fmt.Sprintf("%s · %s · sha256 %s", strings.TrimPrefix(name, "."), humanSize(c.Size), hash)
+	return fmt.Sprintf("%s · %s · sha256 %s", sanitize.Text(strings.TrimPrefix(name, ".")), humanSize(c.Size), hash)
 }
 
 func humanSize(n int64) string {
@@ -401,7 +402,7 @@ func (p previewState) render(width, height, offset int, st styles) ([]string, in
 	var body []string
 	switch {
 	case p.err != "":
-		body = append(body, st.err.Render(p.err))
+		body = append(body, st.err.Render(sanitize.Text(p.err)))
 	case p.image:
 		body = append(body, st.dim.Render(p.imageInfo))
 		if len(p.imageLines) == 0 {

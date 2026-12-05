@@ -82,3 +82,42 @@ func TestSnapshotHeaderBranch(t *testing.T) {
 		t.Fatalf("non-repo header = %q", buf.String())
 	}
 }
+
+func TestRenderTreeStripsTerminalEscapes(t *testing.T) {
+	changes := []core.Change{
+		{Path: "evil\x1b]52;c;SGVsbG8=\x07/file.go", Status: core.StatusModified},
+		{Path: "renamed.go", OldPath: "old\x1b[2J.go", Status: core.StatusRenamed},
+	}
+	joined := strings.Join(RenderTree(BuildTree(changes), false), "\n")
+	if strings.ContainsRune(joined, '\x1b') || strings.ContainsRune(joined, '\x07') {
+		t.Fatalf("tree leaked a control character: %q", joined)
+	}
+	if !strings.Contains(joined, "·") {
+		t.Fatalf("tree should show sanitized names: %q", joined)
+	}
+}
+
+func TestFormatChangeStripsTerminalEscapes(t *testing.T) {
+	line := formatChange(core.Change{
+		Path:    "file\x1b]0;title\x07.go",
+		OldPath: "old\x1b[2J.go",
+		Status:  core.StatusRenamed,
+	}, false)
+	if strings.ContainsRune(line, '\x1b') || strings.ContainsRune(line, '\x07') {
+		t.Fatalf("change line leaked a control character: %q", line)
+	}
+}
+
+func TestSnapshotHeaderStripsTerminalEscapes(t *testing.T) {
+	var buf bytes.Buffer
+	writeSnapshot(&buf, nil, engine.View{
+		Root:          "/tmp/\x1b]2;owned\x07",
+		Branch:        "main\x1b[2J",
+		BaselineLabel: "started\x1b]52;c;x\x07",
+		Warnings:      []string{"cannot read \x1b]0;x\x07: permission denied"},
+	}, Options{})
+	out := buf.String()
+	if strings.ContainsRune(out, '\x1b') || strings.ContainsRune(out, '\x07') {
+		t.Fatalf("snapshot leaked a control character: %q", out)
+	}
+}

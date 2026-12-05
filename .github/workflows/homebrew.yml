@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: homebrew-publish
+  cancel-in-progress: false
+
 jobs:
   formula:
     runs-on: ubuntu-latest
@@ -19,25 +23,27 @@ jobs:
       TAP_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Resolve version
         id: meta
+        env:
+          RAW_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
-          tag="${{ github.event.release.tag_name || inputs.tag }}"
-          if [ -z "$tag" ]; then
-            echo "no tag provided" >&2
+          if [[ ! "$RAW_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]; then
+            echo "invalid or missing release tag: $RAW_TAG" >&2
             exit 1
           fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "tag=$RAW_TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${RAW_TAG#v}" >> "$GITHUB_OUTPUT"
 
       - name: Download checksums
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
           mkdir -p dist
-          gh release download "${{ steps.meta.outputs.tag }}" \
+          gh release download "$TAG" \
             --repo "${GITHUB_REPOSITORY}" \
             --pattern checksums.txt \
             --dir dist
@@ -50,12 +56,19 @@ jobs:
           ./scripts/render-formula.sh "$VERSION" "$TAG" dist/checksums.txt "${GITHUB_REPOSITORY}" > nowdiff.rb
           cat nowdiff.rb
 
+      - name: Checkout tap
+        if: env.TAP_TOKEN != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: yakupseymen/homebrew-tap
+          token: ${{ secrets.TAP_GITHUB_TOKEN }}
+          path: tap
+
       - name: Push to homebrew tap
         if: env.TAP_TOKEN != ''
         env:
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          git clone "https://x-access-token:${TAP_TOKEN}@github.com/yakupseymen/homebrew-tap.git" tap
           mkdir -p tap/Formula
           cp nowdiff.rb tap/Formula/nowdiff.rb
           cd tap

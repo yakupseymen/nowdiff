@@ -55,3 +55,18 @@ func TestMarkdownLinesAlign(t *testing.T) {
 		t.Fatalf("markdown kind = %q", kind)
 	}
 }
+
+func TestMarkdownStripsTerminalEscapes(t *testing.T) {
+	src := []byte("# \x1b]52;c;SGVsbG8=\x07 title\n\n`\x1b[2Jclear`\n")
+	lines := Markdown(src)
+	joined := strings.Join(lines, "\n")
+	if strings.Contains(joined, "\x1b]") {
+		t.Fatalf("OSC sequence survived markdown rendering: %q", joined)
+	}
+	if strings.ContainsRune(joined, '\x07') {
+		t.Fatalf("BEL survived markdown rendering: %q", joined)
+	}
+	if !strings.Contains(joined, "·") {
+		t.Fatalf("control characters should be replaced: %q", joined)
+	}
+}

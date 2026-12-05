@@ -15,6 +15,7 @@ import (
 	"github.com/yakupseymen/nowdiff/internal/core"
 	"github.com/yakupseymen/nowdiff/internal/engine"
 	"github.com/yakupseymen/nowdiff/internal/imageproto"
+	"github.com/yakupseymen/nowdiff/internal/sanitize"
 )
 
 // Options controls the interactive UI.
@@ -780,13 +781,13 @@ func (m *model) View() string {
 
 func (m *model) viewMain() string {
 	header := m.st.title.Render("nowdiff") + "  " +
-		m.st.dim.Render(m.view.Root)
+		m.st.dim.Render(sanitize.Text(m.view.Root))
 	if m.view.Branch != "" {
-		header += "  " + m.st.branch.Render("["+m.view.Branch+"]")
+		header += "  " + m.st.branch.Render("["+sanitize.Text(m.view.Branch)+"]")
 	}
-	header += "  " + m.st.dim.Render(m.view.BaselineLabel)
+	header += "  " + m.st.dim.Render(sanitize.Text(m.view.BaselineLabel))
 	if m.filter != "" {
-		header += "  " + m.st.warn.Render("filter: "+m.filter)
+		header += "  " + m.st.warn.Render("filter: "+sanitize.Text(m.filter))
 	}
 	header = ansi.Truncate(header, m.w, "…")
 
@@ -883,7 +884,7 @@ func (m *model) renderRow(r row, selected bool, width int) string {
 		if r.count > 0 {
 			count = m.st.dim.Render(fmt.Sprintf(" (%d)", r.count))
 		}
-		name := m.st.dir.Render(r.name + "/")
+		name := m.st.dir.Render(sanitize.Text(r.name) + "/")
 		line = indent + m.st.dim.Render(marker) + name + count
 	} else {
 		status := m.st.dim.Render("·")
@@ -908,7 +909,7 @@ func (m *model) renderRow(r row, selected bool, width int) string {
 		if r.change == nil {
 			nameStyle = m.st.dim
 		}
-		line = indent + status + " " + nameStyle.Render(r.name) + stats
+		line = indent + status + " " + nameStyle.Render(sanitize.Text(r.name)) + stats
 	}
 	if selected {
 		line = ansi.Truncate(line, width, "…")
@@ -930,7 +931,7 @@ func (m *model) renderPreview(width, height int) string {
 
 func (m *model) renderFooter() string {
 	if m.status != "" {
-		return m.st.dim.Render(ansi.Truncate(m.status, m.w, "…"))
+		return m.st.dim.Render(ansi.Truncate(sanitize.Text(m.status), m.w, "…"))
 	}
 	hint := "j/k · enter · d diff · p file · a all · f follow · / filter · l log · r reset · ? help · q quit"
 	if m.focus == focusPreview {
@@ -969,9 +970,9 @@ func (m *model) viewHelp() string {
 }
 
 func helpMeta(v engine.View) string {
-	meta := "Baseline: " + v.BaselineLabel
+	meta := "Baseline: " + sanitize.Text(v.BaselineLabel)
 	if v.Branch != "" {
-		meta = "Branch: " + v.Branch + "   " + meta
+		meta = "Branch: " + sanitize.Text(v.Branch) + "   " + meta
 	}
 	return meta + "   Watch: " + v.WatchMode.String()
 }
@@ -992,17 +993,17 @@ func (m *model) viewLog() string {
 	for i := start; i >= 0 && len(lines) <= maxRows; i-- {
 		ev := events[i]
 		if ev.Status == 0 && ev.Note == "" {
-			lines = append(lines, m.st.dim.Render("["+ev.Time.Format("15:04:05")+"] "+ev.Note))
+			lines = append(lines, m.st.dim.Render("["+ev.Time.Format("15:04:05")+"] "+sanitize.Text(ev.Note)))
 			continue
 		}
 		st := m.st.statusStyle(ev.Status)
 		line := m.st.dim.Render("["+ev.Time.Format("15:04:05")+"] ") +
-			st.Render(ev.Status.String()) + " " + ev.Path
+			st.Render(ev.Status.String()) + " " + sanitize.Text(ev.Path)
 		if ev.OldPath != "" {
-			line += m.st.dim.Render(" from " + ev.OldPath)
+			line += m.st.dim.Render(" from " + sanitize.Text(ev.OldPath))
 		}
 		if ev.Note != "" {
-			line += m.st.dim.Render("  [" + ev.Note + "]")
+			line += m.st.dim.Render("  [" + sanitize.Text(ev.Note) + "]")
 		}
 		if ev.Added != 0 || ev.Deleted != 0 {
 			line += " " + m.st.added.Render(fmt.Sprintf("+%d", ev.Added)) +

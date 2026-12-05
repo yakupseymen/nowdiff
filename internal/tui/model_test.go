@@ -1,9 +1,12 @@
 package tui
 
 import (
+	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/yakupseymen/nowdiff/internal/core"
 )
 
 func TestClampTreeWidth(t *testing.T) {
@@ -137,5 +140,34 @@ func TestDividerDragIgnoredOverOverlay(t *testing.T) {
 	}
 	if m.treeW != 0 {
 		t.Fatalf("treeW = %d, want auto", m.treeW)
+	}
+}
+
+func TestRenderRowStripsTerminalEscapes(t *testing.T) {
+	m := &model{collapsed: map[string]bool{}}
+	file := m.renderRow(row{name: "evil\x1b]52;c;SGVsbG8=\x07.go"}, false, 80)
+	dir := m.renderRow(row{name: "dir\x1b[2J", dir: true, path: "dir"}, false, 80)
+	for _, line := range []string{file, dir} {
+		if strings.ContainsRune(line, '\x1b') || strings.ContainsRune(line, '\x07') {
+			t.Fatalf("row leaked a control character: %q", line)
+		}
+		if !strings.Contains(line, "·") {
+			t.Fatalf("row should show sanitized name: %q", line)
+		}
+	}
+}
+
+func TestPreviewHeaderStripsTerminalEscapes(t *testing.T) {
+	st := previewState{
+		path: "evil\x1b]52;c;x\x07.go",
+		change: &core.Change{
+			Path:    "evil.go",
+			OldPath: "old\x1b[2J.go",
+			Status:  core.StatusRenamed,
+		},
+	}
+	head := previewHeader(st)
+	if strings.ContainsRune(head, '\x1b') || strings.ContainsRune(head, '\x07') {
+		t.Fatalf("preview header leaked a control character: %q", head)
 	}
 }

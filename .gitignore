@@ -8,6 +8,16 @@
 *.out
 coverage.*
 
+# Local secrets and credentials (never commit these)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+.npmrc
+
 # Local agent/tooling state (not part of the project)
 .agents/
 skills-lock.json

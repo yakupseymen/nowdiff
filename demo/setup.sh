@@ -4,6 +4,21 @@
 set -euo pipefail
 
 root="${1:-/tmp/nowdiff-demo}"
+tmp="${TMPDIR:-/nonexistent-tmp}"
+tmp="${tmp%/}"
+case "$root" in
+	/tmp/?* | "$tmp"/?*) ;;
+	*)
+		echo "refusing to remove '$root': use a path under /tmp or \$TMPDIR" >&2
+		exit 1
+		;;
+esac
+case "/$root/" in
+	*"/../"* | *"/./"*)
+		echo "refusing to remove '$root': path must not contain . or .." >&2
+		exit 1
+		;;
+esac
 rm -rf "$root"
 mkdir -p "$root/src"
 

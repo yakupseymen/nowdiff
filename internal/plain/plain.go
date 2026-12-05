@@ -11,6 +11,7 @@ import (
 
 	"github.com/yakupseymen/nowdiff/internal/core"
 	"github.com/yakupseymen/nowdiff/internal/engine"
+	"github.com/yakupseymen/nowdiff/internal/sanitize"
 )
 
 // Options controls the non-TUI renderer.
@@ -75,7 +76,7 @@ func runStream(ctx context.Context, sess *engine.Session, w *bufio.Writer, opts 
 	writeInitial := func() error {
 		v := sess.View()
 		if v.Err != "" {
-			fmt.Fprintf(w, "error: %s\n", v.Err)
+			fmt.Fprintf(w, "error: %s\n", sanitize.Text(v.Err))
 		}
 		if opts.All || len(v.Changes) > 0 {
 			for _, c := range v.Changes {
@@ -234,15 +235,15 @@ func writeSnapshot(w io.Writer, sess *engine.Session, v engine.View, opts Option
 	}
 	branch := ""
 	if v.Branch != "" {
-		branch = " [" + v.Branch + "]"
+		branch = " [" + sanitize.Text(v.Branch) + "]"
 	}
-	header := fmt.Sprintf("nowdiff  %s%s  (%s)", v.Root, branch, label)
+	header := fmt.Sprintf("nowdiff  %s%s  (%s)", sanitize.Text(v.Root), branch, sanitize.Text(label))
 	fmt.Fprintln(w, style(opts.Color, "1", header))
 	if v.Scanning {
 		fmt.Fprintln(w, style(opts.Color, "2", "scanning…"))
 	}
 	if v.Err != "" {
-		fmt.Fprintln(w, style(opts.Color, "31", "error: "+v.Err))
+		fmt.Fprintln(w, style(opts.Color, "31", "error: "+sanitize.Text(v.Err)))
 	}
 	if len(v.Changes) == 0 && !opts.All {
 		fmt.Fprintln(w, style(opts.Color, "2", "no changes yet"))
@@ -257,7 +258,7 @@ func writeSnapshot(w io.Writer, sess *engine.Session, v engine.View, opts Option
 		}
 	}
 	for _, warning := range v.Warnings {
-		fmt.Fprintln(w, style(opts.Color, "2", "warning: "+warning))
+		fmt.Fprintln(w, style(opts.Color, "2", "warning: "+sanitize.Text(warning)))
 	}
 	fmt.Fprintln(w, style(opts.Color, "2", summary(v)))
 }
@@ -277,9 +278,9 @@ func summary(v engine.View) string {
 
 func formatChange(c core.Change, color bool) string {
 	status := style(color, "1;"+statusCode(c.Status), c.Status.String())
-	line := status + " " + c.Path
+	line := status + " " + sanitize.Text(c.Path)
 	if c.Status == core.StatusRenamed && c.OldPath != "" {
-		line += " (from " + c.OldPath + ")"
+		line += " (from " + sanitize.Text(c.OldPath) + ")"
 	}
 	if c.Binary {
 		line += "  bin"
@@ -297,12 +298,12 @@ func formatEvent(ev core.Event, color bool) string {
 		when = ev.Time.Format("15:04:05") + " "
 	}
 	status := style(color, "1;"+statusCode(ev.Status), ev.Status.String())
-	line := when + status + " " + ev.Path
+	line := when + status + " " + sanitize.Text(ev.Path)
 	if ev.OldPath != "" {
-		line += " (from " + ev.OldPath + ")"
+		line += " (from " + sanitize.Text(ev.OldPath) + ")"
 	}
 	if ev.Note != "" {
-		line += "  [" + ev.Note + "]"
+		line += "  [" + sanitize.Text(ev.Note) + "]"
 	}
 	if ev.Added != 0 || ev.Deleted != 0 {
 		line += fmt.Sprintf("  %s %s",

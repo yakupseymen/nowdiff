@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/yakupseymen/nowdiff/internal/diff"
+	"github.com/yakupseymen/nowdiff/internal/sanitize"
 )
 
 // Markdown renders Markdown into ANSI styled lines that map one-to-one to the
@@ -21,7 +22,7 @@ func Markdown(data []byte) []string {
 	for _, raw := range lines {
 		line := strings.TrimSuffix(raw, "\n")
 		line = strings.TrimSuffix(line, "\r")
-		out = append(out, renderMarkdownLine(line, &inFence))
+		out = append(out, renderMarkdownLine(sanitize.Line(line), &inFence))
 	}
 	return out
 }

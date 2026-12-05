@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/yakupseymen/nowdiff/internal/core"
+	"github.com/yakupseymen/nowdiff/internal/sanitize"
 )
 
 type Node struct {
@@ -114,7 +115,7 @@ func renderNode(n *Node, prefix string, last, color bool, out *[]string) {
 		nextPrefix = prefix + "    "
 	}
 	if n.Dir {
-		name := n.Name + "/"
+		name := sanitize.Text(n.Name) + "/"
 		count := ""
 		if n.Count > 0 {
 			count = fmt.Sprintf(" (%d)", n.Count)
@@ -128,15 +129,15 @@ func renderNode(n *Node, prefix string, last, color bool, out *[]string) {
 		return
 	}
 	if n.Change == nil {
-		*out = append(*out, prefix+branch+style(color, "2", n.Name))
+		*out = append(*out, prefix+branch+style(color, "2", sanitize.Text(n.Name)))
 		return
 	}
 	c := n.Change
 	status := style(color, "1;"+statusCode(c.Status), string(c.Status))
-	name := n.Name
+	name := sanitize.Text(n.Name)
 	extra := ""
 	if c.Status == core.StatusRenamed && c.OldPath != "" {
-		extra = style(color, "2", " (from "+c.OldPath+")")
+		extra = style(color, "2", " (from "+sanitize.Text(c.OldPath)+")")
 	}
 	stats := ""
 	if c.Binary {
