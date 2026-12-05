@@ -67,6 +67,7 @@ jobs:
           tapdir="$(brew --repository)/Library/Taps/nowdiff/homebrew-test"
           mkdir -p "$tapdir/Formula"
           cp nowdiff.rb "$tapdir/Formula/nowdiff.rb"
+          brew trust nowdiff/test
           brew audit --strict nowdiff/test/nowdiff
           brew install nowdiff/test/nowdiff
           nowdiff --version
