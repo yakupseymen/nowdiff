@@ -58,6 +58,18 @@ jobs:
           ./scripts/render-formula.sh "$VERSION" "$TAG" dist/checksums.txt "${GITHUB_REPOSITORY}" > nowdiff.rb
           cat nowdiff.rb
 
+      - name: Test formula
+        run: |
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          export HOMEBREW_NO_INSTALL_CLEANUP=1
+          brew tap-new --no-git nowdiff/test
+          tapdir="$(brew --repository)/Library/Taps/nowdiff/homebrew-test"
+          mkdir -p "$tapdir/Formula"
+          cp nowdiff.rb "$tapdir/Formula/nowdiff.rb"
+          brew audit --strict nowdiff/test/nowdiff
+          brew install nowdiff/test/nowdiff
+          nowdiff --version
+
       - name: Check tap token
         env:
           TAP_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
