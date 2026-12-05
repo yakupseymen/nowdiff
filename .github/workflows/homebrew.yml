@@ -60,6 +60,7 @@ jobs:
 
       - name: Test formula
         run: |
+          export PATH="/home/linuxbrew/.linuxbrew/bin:/home/linuxbrew/.linuxbrew/sbin:$PATH"
           export HOMEBREW_NO_AUTO_UPDATE=1
           export HOMEBREW_NO_INSTALL_CLEANUP=1
           brew tap-new --no-git nowdiff/test
