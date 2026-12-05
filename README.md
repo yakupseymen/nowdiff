@@ -164,7 +164,7 @@ Sizes accept `512`, `2K`, `4MiB`, `1GB`, and similar forms.
 
 ## Ignore rules
 
-`nowdiff` reads nested `.gitignore` and `.aracadiignore` files, supports
+`nowdiff` reads nested `.gitignore` and `.nowdiffignore` files, supports
 negation (`!keep.log`), and always skips heavy directories such as `.git`,
 `node_modules`, `vendor`, `.venv`, `__pycache__`, `.cache`, `dist`, and
 `build`. Use `--no-default-ignores` to turn off only the built-in list, and

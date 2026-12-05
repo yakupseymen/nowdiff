@@ -23,10 +23,13 @@ var DefaultPatterns = []string{
 	".mypy_cache/",
 	".ruff_cache/",
 	".cache/",
+	".venv/",
 	".next/",
 	".nuxt/",
 	".turbo/",
 	"coverage/",
+	"dist/",
+	"build/",
 	"logs/",
 	"log/",
 	".DS_Store",
@@ -96,11 +99,11 @@ func (m *Matcher) Pop() {
 	}
 }
 
-// LoadDir reads .gitignore and .aracadiignore from absDir, pushes a layer for
+// LoadDir reads .gitignore and .nowdiffignore from absDir, pushes a layer for
 // relDir, and returns a function that pops it.
 func (m *Matcher) LoadDir(absDir, relDir string) func() {
 	var patterns []string
-	for _, name := range []string{".gitignore", ".aracadiignore"} {
+	for _, name := range []string{".gitignore", ".nowdiffignore"} {
 		patterns = append(patterns, readPatterns(filepath.Join(absDir, name))...)
 	}
 	m.Push(relDir, patterns)

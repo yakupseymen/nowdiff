@@ -1,6 +1,10 @@
 package ignore
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestMatcherDefaults(t *testing.T) {
 	m := New("/tmp")
@@ -76,5 +80,21 @@ func TestMatcherPatterns(t *testing.T) {
 		if got := m.Match(tc.path, false); got != tc.want {
 			t.Errorf("Match(%q) = %v, want %v", tc.path, got, tc.want)
 		}
+	}
+}
+
+func TestLoadDirReadsNowdiffIgnore(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".nowdiffignore"), []byte("*.generated.go\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := New(dir)
+	pop := m.LoadDir(dir, "")
+	defer pop()
+	if !m.Match("types.generated.go", false) {
+		t.Fatal(".nowdiffignore pattern was not applied")
+	}
+	if m.Match("types.go", false) {
+		t.Fatal("unrelated file should not be ignored")
 	}
 }
