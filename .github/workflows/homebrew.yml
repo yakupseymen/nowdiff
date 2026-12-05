@@ -58,8 +58,16 @@ jobs:
           ./scripts/render-formula.sh "$VERSION" "$TAG" dist/checksums.txt "${GITHUB_REPOSITORY}" > nowdiff.rb
           cat nowdiff.rb
 
+      - name: Check tap token
+        env:
+          TAP_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
+        run: |
+          if [ -z "$TAP_TOKEN" ]; then
+            echo "::error::TAP_GITHUB_TOKEN is not configured"
+            exit 1
+          fi
+
       - name: Checkout tap
-        if: env.TAP_TOKEN != ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: yakupseymen/homebrew-tap
@@ -67,8 +75,8 @@ jobs:
           path: tap
 
       - name: Push to homebrew tap
-        if: env.TAP_TOKEN != ''
         env:
+          TAP_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
           mkdir -p tap/Formula
@@ -76,10 +84,10 @@ jobs:
           cd tap
           git config user.name "nowdiff release bot"
           git config user.email "nowdiff-bot@users.noreply.github.com"
-          if git diff --quiet -- Formula/nowdiff.rb; then
+          git add Formula/nowdiff.rb
+          if git diff --cached --quiet; then
             echo "formula is already up to date"
             exit 0
           fi
-          git add Formula/nowdiff.rb
           git commit -m "nowdiff ${VERSION}"
-          git push
+          git push origin HEAD:main
