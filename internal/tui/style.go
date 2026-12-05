@@ -31,6 +31,7 @@ type styles struct {
 	warn        lipgloss.Style
 	overlay     lipgloss.Style
 	recent      lipgloss.Style
+	branch      lipgloss.Style
 }
 
 func newStyles(colors bool) styles {
@@ -67,6 +68,7 @@ func newStyles(colors bool) styles {
 		warn:      lipgloss.NewStyle().Foreground(lipgloss.Color("220")),
 		overlay:   lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("62")).Padding(0, 1),
 		recent:    lipgloss.NewStyle().Foreground(lipgloss.Color("214")),
+		branch:    lipgloss.NewStyle().Foreground(lipgloss.Color("75")).Bold(true),
 	}
 	return s
 }

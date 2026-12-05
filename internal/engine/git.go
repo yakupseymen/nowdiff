@@ -17,8 +17,10 @@ import (
 func (s *Session) startGit() error {
 	if head, err := s.git.Head(s.ctx); err == nil {
 		s.head = head
+		s.branch = head.Branch
 	} else if !s.git.HasHead(s.ctx) {
 		s.head = nil
+		s.branch = s.git.Branch(s.ctx)
 	} else {
 		s.setErr(err)
 		return err
@@ -66,7 +68,10 @@ func (s *Session) refreshGit(ctx context.Context, initial bool) error {
 		return err
 	}
 	if head, err := s.git.Head(ctx); err == nil {
+		s.mu.Lock()
 		s.head = head
+		s.branch = head.Branch
+		s.mu.Unlock()
 	}
 
 	s.mu.RLock()

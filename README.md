@@ -6,7 +6,7 @@ with a live diff preview. It needs no commit, no staging area, and no upfront
 configuration.
 
 ```
- nowdiff  ~/src/app  (started 14:02:11)
+ nowdiff  ~/src/app  [main]  (started 14:02:11)
 ▌ M internal/server.go      +24 -3
 ▌ M web/app.tsx             +11 -7
 │ A internal/queue.go       +86
@@ -21,6 +21,8 @@ configuration.
   respects `.gitignore`, without requiring a clean tree.
 - **Live updates.** File events are debounced (~180 ms); reverted files
   disappear automatically. No flicker, no manual refresh.
+- **Branch aware and resizable.** Inside a git repository the header shows the
+  current branch, and you can drag the divider to resize the file tree.
 - **Real previews.** Unified and side-by-side diffs, full files, syntax
   highlighting, pretty-printed JSON, aligned CSV/TSV, image previews, and
   binary metadata.
@@ -103,7 +105,9 @@ The baseline is fixed in git mode, so reset is disabled there.
 | `?` | Help |
 | `q` | Quit |
 
-The mouse works too: click to select, scroll the tree or preview.
+The mouse works too: click to select, scroll the tree or preview, and drag the divider between the panes to resize the sidebar.
+
+When `nowdiff` runs inside a git repository, the current branch is shown in the header in both modes (for example `[main]`). Detached HEAD and non-repository directories simply omit it.
 
 ### Plain output
 
@@ -120,7 +124,7 @@ nowdiff --json             # newline-delimited events
 `--json` emits one JSON object per line. The first event is a snapshot:
 
 ```json
-{"type":"snapshot","root":"/src/app","baseline":"started 14:02:11","stats":{"files":2,"modified":1,"added":1,"deleted":0,"renamed":0,"lines_added":24,"lines_deleted":3},"files":[{"path":"a.go","status":"M","added":24,"deleted":3,"size":812}]}
+{"type":"snapshot","root":"/src/app","branch":"main","baseline":"started 14:02:11","stats":{"files":2,"modified":1,"added":1,"deleted":0,"renamed":0,"lines_added":24,"lines_deleted":3},"files":[{"path":"a.go","status":"M","added":24,"deleted":3,"size":812}]}
 ```
 
 Subsequent events look like:

@@ -474,6 +474,14 @@ func (s *Session) startPolling() {
 }
 
 func (s *Session) pollLoop() {
+	// The first baseline scan already captures the initial state. Waiting for
+	// it avoids concurrent scans and keeps the polling loop from overwriting
+	// the baseline with a stale rescan.
+	select {
+	case <-s.readyCh:
+	case <-s.ctx.Done():
+		return
+	}
 	timer := time.NewTimer(s.pollEvery)
 	defer timer.Stop()
 	for {

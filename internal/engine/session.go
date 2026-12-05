@@ -24,7 +24,9 @@ type Session struct {
 	store   *store.Store
 	scanner *snapshot.Scanner
 	git     *gitmode.Client
+	gitInfo *gitmode.Client
 	head    *gitmode.Head
+	branch  string
 	cacheID string
 
 	mu         sync.RWMutex
@@ -153,6 +155,10 @@ func New(opts core.Options) (*Session, error) {
 			return nil, fmt.Errorf("--git: %w", err)
 		}
 		s.git = client
+	} else if client, err := gitmode.New(root); err == nil {
+		// Best-effort branch display outside --git mode. Ignore errors for
+		// directories that are not git repositories.
+		s.gitInfo = client
 	}
 	return s, nil
 }
@@ -182,6 +188,10 @@ func (s *Session) Start(ctx context.Context) error {
 		return s.startGit()
 	}
 
+	if s.gitInfo != nil {
+		s.refreshBranch(s.ctx)
+		go s.branchLoop()
+	}
 	go s.applyLoop()
 	if !s.opts.NoWatch {
 		if s.opts.Poll {
@@ -384,6 +394,7 @@ type View struct {
 	Stats         core.Stats
 	StartedAt     time.Time
 	BaselineLabel string
+	Branch        string
 	Head          *gitmode.Head
 	WatchMode     core.WatchMode
 	Scanning      bool
@@ -411,6 +422,7 @@ func (s *Session) View() View {
 		Ready:      s.ready,
 		CacheBytes: s.store.TotalBytes(),
 		Head:       s.head,
+		Branch:     s.branch,
 	}
 	for _, c := range s.changes {
 		v.Changes = append(v.Changes, *c)
@@ -522,7 +534,39 @@ func (s *Session) Reset(ctx context.Context) error {
 	}
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
+	s.refreshBranch(ctx)
 	return s.scanBaseline(ctx, true)
+}
+
+// refreshBranch updates the cached branch name for since-start sessions. It is
+// best effort and silently keeps the previous value if git is unavailable.
+func (s *Session) refreshBranch(ctx context.Context) {
+	if s.gitInfo == nil {
+		return
+	}
+	branch := s.gitInfo.Branch(ctx)
+	s.mu.Lock()
+	changed := s.branch != branch
+	if changed {
+		s.branch = branch
+	}
+	s.mu.Unlock()
+	if changed {
+		s.notify()
+	}
+}
+
+func (s *Session) branchLoop() {
+	ticker := time.NewTicker(3 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-s.ctx.Done():
+			return
+		case <-ticker.C:
+			s.refreshBranch(s.ctx)
+		}
+	}
 }
 
 func (s *Session) cacheDir() string { return s.cacheID }

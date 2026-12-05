@@ -31,6 +31,12 @@ cat >"$root/README.md" <<'MD'
 - second item
 MD
 
+# A git repository makes the branch label visible in the header.
+git -C "$root" init -q
+git -C "$root" checkout -q -b demo/live
+git -C "$root" add .
+git -C "$root" -c user.name="nowdiff" -c user.email="demo@example.com" commit -qm "demo"
+
 # Bounded writer: appends a new file and keeps modifying a log so the TUI has
 # something to react to while the camera is rolling.
 (

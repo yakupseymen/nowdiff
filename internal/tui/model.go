@@ -38,6 +38,10 @@ type model struct {
 	w, h int
 	view engine.View
 
+	treeW     int
+	resizing  bool
+	resizeOff int
+
 	all         bool
 	allPaths    []string
 	allPathsAt  time.Time
@@ -427,6 +431,28 @@ func (m *model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m *model) handleMouse(msg tea.MouseMsg) tea.Cmd {
+	if m.helpOpen || m.logOpen || m.confirmReset {
+		return nil
+	}
+
+	// Drag the divider between the tree and the preview to resize the sidebar.
+	if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft && m.onDivider(msg.X, msg.Y) {
+		m.resizing = true
+		m.resizeOff = msg.X - m.dividerX()
+		return nil
+	}
+	if m.resizing {
+		switch {
+		case msg.Action == tea.MouseActionMotion || msg.Type == tea.MouseMotion:
+			m.treeW = m.clampTreeWidth(msg.X - 1 - m.resizeOff)
+		case msg.Action == tea.MouseActionRelease || msg.Type == tea.MouseRelease:
+			m.resizing = false
+			m.resizeOff = 0
+			return m.ensurePreview()
+		}
+		return nil
+	}
+
 	switch msg.Type {
 	case tea.MouseWheelUp:
 		if m.previewPaneX() <= msg.X {
@@ -648,6 +674,9 @@ func (m *model) treeInnerHeight() int {
 }
 
 func (m *model) treeInnerWidth() int {
+	if m.treeW > 0 {
+		return m.clampTreeWidth(m.treeW)
+	}
 	w := m.w * 38 / 100
 	if w < 24 {
 		w = 24
@@ -662,6 +691,42 @@ func (m *model) treeInnerWidth() int {
 		w = 10
 	}
 	return w
+}
+
+func (m *model) clampTreeWidth(w int) int {
+	if m.w <= 0 {
+		return w
+	}
+	minW := 16
+	maxW := m.w - 20
+	if maxW < minW {
+		maxW = m.w - 10
+	}
+	if maxW < 8 {
+		maxW = 8
+	}
+	if w < minW {
+		w = minW
+	}
+	if w > maxW {
+		w = maxW
+	}
+	if w < 8 {
+		w = 8
+	}
+	return w
+}
+
+func (m *model) dividerX() int {
+	return m.previewPaneX() - 1
+}
+
+func (m *model) onDivider(x, y int) bool {
+	if y < 1 || y >= m.h-1 {
+		return false
+	}
+	d := m.dividerX()
+	return x == d || x == d+1
 }
 
 func (m *model) previewPaneX() int {
@@ -715,8 +780,11 @@ func (m *model) View() string {
 
 func (m *model) viewMain() string {
 	header := m.st.title.Render("nowdiff") + "  " +
-		m.st.dim.Render(m.view.Root) + "  " +
-		m.st.dim.Render(m.view.BaselineLabel)
+		m.st.dim.Render(m.view.Root)
+	if m.view.Branch != "" {
+		header += "  " + m.st.branch.Render("["+m.view.Branch+"]")
+	}
+	header += "  " + m.st.dim.Render(m.view.BaselineLabel)
 	if m.filter != "" {
 		header += "  " + m.st.warn.Render("filter: "+m.filter)
 	}
@@ -892,12 +960,20 @@ func (m *model) viewHelp() string {
 		"  p            full file          /            filter",
 		"  y            copy path          r            reset baseline",
 		"  l            event log          ?            close help",
-		"  q            quit",
+		"  q            quit               drag divider resize sidebar",
 		"",
-		m.st.dim.Render("Baseline: " + m.view.BaselineLabel + "   Watch: " + m.view.WatchMode.String()),
+		m.st.dim.Render(helpMeta(m.view)),
 	}
 	box := m.st.overlay.Render(strings.Join(lines, "\n"))
 	return lipgloss.Place(m.w, m.h, lipgloss.Center, lipgloss.Center, box)
+}
+
+func helpMeta(v engine.View) string {
+	meta := "Baseline: " + v.BaselineLabel
+	if v.Branch != "" {
+		meta = "Branch: " + v.Branch + "   " + meta
+	}
+	return meta + "   Watch: " + v.WatchMode.String()
 }
 
 func (m *model) viewLog() string {

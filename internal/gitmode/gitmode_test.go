@@ -27,6 +27,7 @@ func initRepo(t *testing.T) string {
 	}
 	root := t.TempDir()
 	git(t, root, "init", "-q")
+	git(t, root, "checkout", "-q", "-b", "main")
 	git(t, root, "config", "user.email", "test@example.com")
 	git(t, root, "config", "user.name", "Test")
 	return root
@@ -85,6 +86,12 @@ func TestStatusShowAndList(t *testing.T) {
 	}
 	if head.Short == "" || head.Subject != "initial" {
 		t.Fatalf("head = %+v", head)
+	}
+	if head.Branch != "main" {
+		t.Fatalf("branch = %q", head.Branch)
+	}
+	if branch := c.Branch(context.Background()); branch != "main" {
+		t.Fatalf("Branch() = %q", branch)
 	}
 	data, err := c.Show(context.Background(), "mod.txt")
 	if err != nil || string(data) != "one\ntwo\n" {
@@ -150,6 +157,39 @@ func TestSubdirectoryPaths(t *testing.T) {
 	data, err := c.Show(context.Background(), "a.txt")
 	if err != nil || string(data) != "one\n" {
 		t.Fatalf("show = %q, %v", data, err)
+	}
+}
+
+func TestUnbornBranch(t *testing.T) {
+	root := initRepo(t)
+	c, err := New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if branch := c.Branch(context.Background()); branch != "main" {
+		t.Fatalf("unborn Branch() = %q, want main", branch)
+	}
+}
+
+func TestDetachedBranch(t *testing.T) {
+	root := initRepo(t)
+	write(t, root, "a.txt", "one\n")
+	git(t, root, "add", ".")
+	git(t, root, "commit", "-qm", "initial")
+	git(t, root, "checkout", "-q", "--detach")
+	c, err := New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if branch := c.Branch(context.Background()); branch != "" {
+		t.Fatalf("detached Branch() = %q, want empty", branch)
+	}
+	head, err := c.Head(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if head.Branch != "" {
+		t.Fatalf("detached Head.Branch = %q", head.Branch)
 	}
 }
 

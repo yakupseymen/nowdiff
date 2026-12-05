@@ -124,6 +124,7 @@ type jsonEvent struct {
 	Type    string     `json:"type"`
 	Time    string     `json:"time,omitempty"`
 	Root    string     `json:"root,omitempty"`
+	Branch  string     `json:"branch,omitempty"`
 	Label   string     `json:"baseline,omitempty"`
 	Stats   *jsonStats `json:"stats,omitempty"`
 	Files   []jsonFile `json:"files,omitempty"`
@@ -201,7 +202,7 @@ func toJSONFile(c core.Change) jsonFile {
 }
 
 func snapshotEvent(v engine.View) jsonEvent {
-	ev := jsonEvent{Type: "snapshot", Root: v.Root, Label: v.BaselineLabel}
+	ev := jsonEvent{Type: "snapshot", Root: v.Root, Branch: v.Branch, Label: v.BaselineLabel}
 	st := jsonStats{
 		Files:        v.Stats.Files,
 		Modified:     v.Stats.Modified,
@@ -231,7 +232,11 @@ func writeSnapshot(w io.Writer, sess *engine.Session, v engine.View, opts Option
 	if label == "" {
 		label = "starting"
 	}
-	header := fmt.Sprintf("nowdiff  %s  (%s)", v.Root, label)
+	branch := ""
+	if v.Branch != "" {
+		branch = " [" + v.Branch + "]"
+	}
+	header := fmt.Sprintf("nowdiff  %s%s  (%s)", v.Root, branch, label)
 	fmt.Fprintln(w, style(opts.Color, "1", header))
 	if v.Scanning {
 		fmt.Fprintln(w, style(opts.Color, "2", "scanning…"))

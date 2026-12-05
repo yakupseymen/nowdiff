@@ -53,3 +53,32 @@ func TestRunOnce(t *testing.T) {
 		t.Fatalf("output = %q", buf.String())
 	}
 }
+
+func TestSnapshotEventBranch(t *testing.T) {
+	ev := snapshotEvent(engine.View{Root: "/x", Branch: "main", BaselineLabel: "started 12:00:00"})
+	if ev.Branch != "main" || ev.Root != "/x" {
+		t.Fatalf("snapshot = %+v", ev)
+	}
+}
+
+func TestSnapshotHeaderBranch(t *testing.T) {
+	var buf bytes.Buffer
+	writeSnapshot(&buf, nil, engine.View{
+		Root:          "/x",
+		Branch:        "main",
+		BaselineLabel: "started 12:00:00",
+	}, Options{})
+	want := "nowdiff  /x [main]  (started 12:00:00)"
+	if !strings.HasPrefix(buf.String(), want) {
+		t.Fatalf("header = %q, want prefix %q", buf.String(), want)
+	}
+
+	buf.Reset()
+	writeSnapshot(&buf, nil, engine.View{
+		Root:          "/x",
+		BaselineLabel: "started 12:00:00",
+	}, Options{})
+	if !strings.HasPrefix(buf.String(), "nowdiff  /x  (started 12:00:00)") {
+		t.Fatalf("non-repo header = %q", buf.String())
+	}
+}

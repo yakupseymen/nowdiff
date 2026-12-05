@@ -18,6 +18,7 @@ func gitTestRepo(t *testing.T) string {
 	root := t.TempDir()
 	for _, args := range [][]string{
 		{"init", "-q"},
+		{"checkout", "-q", "-b", "main"},
 		{"config", "user.email", "test@example.com"},
 		{"config", "user.name", "Test"},
 	} {
@@ -72,6 +73,9 @@ func TestGitModeChanges(t *testing.T) {
 	if err := s.refreshGit(context.Background(), false); err != nil {
 		t.Fatal(err)
 	}
+	if v := s.View(); v.Branch != "main" {
+		t.Fatalf("View.Branch = %q", v.Branch)
+	}
 
 	mod := changeFor(t, s, "a.txt")
 	if mod.Status != core.StatusModified || mod.Added != 2 || mod.Deleted != 1 {
@@ -113,5 +117,47 @@ func TestGitModeWorktreeRename(t *testing.T) {
 	}
 	if s.ChangeFor("old.txt") != nil {
 		t.Fatal("old path should be folded into the rename")
+	}
+}
+
+func TestSinceStartBranch(t *testing.T) {
+	root := gitTestRepo(t)
+	writeFile(t, root, "a.txt", "one\n")
+	gitRun(t, root, "add", ".")
+	gitRun(t, root, "commit", "-qm", "initial")
+
+	opts := core.DefaultOptions()
+	opts.Root = root
+	opts.NoWatch = true
+	opts.CacheDir = t.TempDir()
+	opts.KeepCache = true
+	s, err := New(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	if err := s.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if v := s.View(); v.Branch != "main" {
+		t.Fatalf("since-start View.Branch = %q", v.Branch)
+	}
+	if v := s.View(); v.GitMode {
+		t.Fatal("session should not be in git mode")
+	}
+
+	plainRoot := t.TempDir()
+	opts.Root = plainRoot
+	opts.CacheDir = t.TempDir()
+	s2, err := New(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s2.Close)
+	if err := s2.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if v := s2.View(); v.Branch != "" {
+		t.Fatalf("non-repo View.Branch = %q", v.Branch)
 	}
 }

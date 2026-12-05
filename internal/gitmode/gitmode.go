@@ -25,6 +25,7 @@ type Client struct {
 type Head struct {
 	SHA     string
 	Short   string
+	Branch  string
 	Subject string
 	Time    time.Time
 }
@@ -79,9 +80,21 @@ func (c *Client) Head(ctx context.Context) (*Head, error) {
 	return &Head{
 		SHA:     sha,
 		Short:   short,
+		Branch:  c.Branch(ctx),
 		Subject: strings.TrimSpace(string(parts[2])),
 		Time:    time.Unix(sec, 0),
 	}, nil
+}
+
+// Branch returns the current branch name, or an empty string for a detached
+// HEAD or when branch information is unavailable. It also works on a repository
+// without commits, where git HEAD does not resolve yet.
+func (c *Client) Branch(ctx context.Context) string {
+	out, err := c.run(ctx, "symbolic-ref", "--short", "-q", "HEAD")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
 }
 
 func (c *Client) Status(ctx context.Context) ([]Change, error) {
