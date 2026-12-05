@@ -1,0 +1,70 @@
+name: homebrew
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (for example v0.1.0)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  formula:
+    runs-on: ubuntu-latest
+    env:
+      TAP_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: meta
+        run: |
+          tag="${{ github.event.release.tag_name || inputs.tag }}"
+          if [ -z "$tag" ]; then
+            echo "no tag provided" >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Download checksums
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p dist
+          gh release download "${{ steps.meta.outputs.tag }}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --pattern checksums.txt \
+            --dir dist
+
+      - name: Render formula
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          ./scripts/render-formula.sh "$VERSION" "$TAG" dist/checksums.txt "${GITHUB_REPOSITORY}" > nowdiff.rb
+          cat nowdiff.rb
+
+      - name: Push to homebrew tap
+        if: env.TAP_TOKEN != ''
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          git clone "https://x-access-token:${TAP_TOKEN}@github.com/yakupseymen/homebrew-tap.git" tap
+          mkdir -p tap/Formula
+          cp nowdiff.rb tap/Formula/nowdiff.rb
+          cd tap
+          git config user.name "nowdiff release bot"
+          git config user.email "nowdiff-bot@users.noreply.github.com"
+          if git diff --quiet -- Formula/nowdiff.rb; then
+            echo "formula is already up to date"
+            exit 0
+          fi
+          git add Formula/nowdiff.rb
+          git commit -m "nowdiff ${VERSION}"
+          git push

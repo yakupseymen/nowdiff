@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Creates a throwaway project for demo/demo.tape. It also starts a short
+# background writer so the recording shows live updates.
+set -euo pipefail
+
+root="${1:-/tmp/nowdiff-demo}"
+rm -rf "$root"
+mkdir -p "$root/src"
+
+cat >"$root/src/main.go" <<'GO'
+package main
+
+import "fmt"
+
+func main() {
+	fmt.Println("hello")
+}
+GO
+
+cat >"$root/config.json" <<'JSON'
+{
+  "name": "demo",
+  "items": [1, 2, 3]
+}
+JSON
+
+cat >"$root/README.md" <<'MD'
+# Demo notes
+
+- first item
+- second item
+MD
+
+# Bounded writer: appends a new file and keeps modifying a log so the TUI has
+# something to react to while the camera is rolling.
+(
+	for i in 1 2 3 4 5 6 7 8 9 10; do
+		printf 'line %s\n' "$i" >>"$root/src/new.txt"
+		printf 'tick %s\n' "$i" >>"$root/ticks.log"
+		sleep 1.1
+	done
+) >/dev/null 2>&1 &

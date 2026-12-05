@@ -1,0 +1,23 @@
+# Build output
+/nowdiff
+/nowdiff.exe
+/dist/
+
+# Test and coverage artifacts
+*.test
+*.out
+coverage.*
+
+# Local agent/tooling state (not part of the project)
+.agents/
+skills-lock.json
+
+# Editor and OS noise
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Node packaging scratch space
+npm/**/node_modules/
+npm/**/*.tgz

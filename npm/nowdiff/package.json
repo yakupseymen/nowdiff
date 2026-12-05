@@ -1,0 +1,42 @@
+{
+  "name": "nowdiff",
+  "version": "0.0.0",
+  "description": "See what changed while you work — a live TUI diff for your working tree.",
+  "license": "MIT",
+  "homepage": "https://github.com/yakupseymen/nowdiff",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yakupseymen/nowdiff.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yakupseymen/nowdiff/issues"
+  },
+  "keywords": [
+    "diff",
+    "tui",
+    "terminal",
+    "git",
+    "watch",
+    "claude-code"
+  ],
+  "bin": {
+    "nowdiff": "bin/nowdiff.js"
+  },
+  "files": [
+    "bin/nowdiff.js",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=16"
+  },
+  "optionalDependencies": {
+    "@nowdiff/darwin-arm64": "0.0.0",
+    "@nowdiff/darwin-x64": "0.0.0",
+    "@nowdiff/linux-arm64": "0.0.0",
+    "@nowdiff/linux-x64": "0.0.0",
+    "@nowdiff/win32-x64": "0.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
