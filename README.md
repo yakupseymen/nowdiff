@@ -38,12 +38,6 @@ Works on macOS, Linux, and Windows. No telemetry, no network access.
 
 ## Install
 
-### Homebrew (macOS / Linux)
-
-```sh
-brew install yakupseymen/tap/nowdiff
-```
-
 ### npm
 
 ```sh
