@@ -6,15 +6,18 @@ import (
 )
 
 func TestHighlightJSON(t *testing.T) {
-	lines := Highlight("data.json", []byte("{\n  \"a\": 1\n}\n"), true)
+	lines := Highlight("data.json", []byte("{\n  \"a\": 1\n}\n"), true, "monokai")
 	if len(lines) != 3 {
 		t.Fatalf("lines = %d: %#v", len(lines), lines)
 	}
 	if !strings.Contains(lines[1], "\x1b[38;2;") {
 		t.Fatalf("expected truecolor highlight: %q", lines[1])
 	}
-	if got := Highlight("data.json", []byte("{}"), false); got != nil {
+	if got := Highlight("data.json", []byte("{}"), false, ""); got != nil {
 		t.Fatalf("colors off should return nil: %#v", got)
+	}
+	if got := Highlight("data.json", []byte("{}"), true, "nord"); len(got) != 1 {
+		t.Fatalf("expected a nord highlight, got %#v", got)
 	}
 }
 

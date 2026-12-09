@@ -42,11 +42,7 @@ func (s *Session) startGit() error {
 }
 
 func (s *Session) gitLoop() {
-	interval := s.opts.PollInterval
-	if interval <= 0 {
-		interval = time.Second
-	}
-	timer := time.NewTimer(interval)
+	timer := time.NewTimer(s.pollInterval())
 	defer timer.Stop()
 	for {
 		select {
@@ -54,7 +50,7 @@ func (s *Session) gitLoop() {
 			return
 		case <-timer.C:
 			_ = s.refreshGit(s.ctx, false)
-			timer.Reset(interval)
+			timer.Reset(s.pollInterval())
 		}
 	}
 }

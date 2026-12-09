@@ -63,23 +63,24 @@ type previewMsg struct {
 	state previewState
 }
 
-func previewKey(path string, c *core.Change, mode previewMode, width, height int, highlight bool) string {
+func previewKey(path string, c *core.Change, mode previewMode, width, height int, highlight bool, themeName string) string {
 	status := byte(0)
 	base, cur := "", ""
 	if c != nil {
 		status = byte(c.Status)
 		base, cur = c.BaselineHash, c.CurrentHash
 	}
-	return fmt.Sprintf("%s|%c|%d|%s|%s|%dx%d|%t", path, status, mode, base, cur, width, height, highlight)
+	return fmt.Sprintf("%s|%c|%d|%s|%s|%dx%d|%t|%s", path, status, mode, base, cur, width, height, highlight, themeName)
 }
 
-func loadPreview(sess *engine.Session, path string, c *core.Change, mode previewMode, gen, width, height int, highlight bool) tea.Cmd {
+func loadPreview(sess *engine.Session, path string, c *core.Change, mode previewMode, gen, width, height int, highlight bool, themeName string) tea.Cmd {
 	return func() tea.Msg {
+		th := themeByName(themeName)
 		st := previewState{
 			path:   path,
 			change: cloneChange(c),
 			mode:   mode,
-			key:    previewKey(path, c, mode, width, height, highlight),
+			key:    previewKey(path, c, mode, width, height, highlight, th.name),
 		}
 		st.header = previewHeader(st)
 		if path == "" {
@@ -140,8 +141,8 @@ func loadPreview(sess *engine.Session, path string, c *core.Change, mode preview
 			return previewMsg{gen: gen, state: st}
 		}
 		if highlight && !(st.markdown && mode == modeFull) {
-			st.oldHL = preview.Highlight(basePath, baseText, true)
-			st.newHL = preview.Highlight(path, curText, true)
+			st.oldHL = preview.Highlight(basePath, baseText, true, th.chroma)
+			st.newHL = preview.Highlight(path, curText, true, th.chroma)
 			st.highlighted = len(st.oldHL) > 0 || len(st.newHL) > 0
 		}
 
@@ -508,13 +509,13 @@ func (p previewState) renderUnified(width int, st styles) []string {
 		switch l.Kind {
 		case '+':
 			if hl != "" {
-				styled = "+ " + applyBG(ansi.Truncate(hl, textWidth-2, "…"), addedBG)
+				styled = "+ " + applyBG(ansi.Truncate(hl, textWidth-2, "…"), st.addedBG)
 			} else {
 				styled = st.added.Render("+ " + ansi.Truncate(text, textWidth-2, "…"))
 			}
 		case '-':
 			if hl != "" {
-				styled = "- " + applyBG(ansi.Truncate(hl, textWidth-2, "…"), deletedBG)
+				styled = "- " + applyBG(ansi.Truncate(hl, textWidth-2, "…"), st.deletedBG)
 			} else {
 				styled = st.deleted.Render("- " + ansi.Truncate(text, textWidth-2, "…"))
 			}
@@ -575,18 +576,18 @@ func (p previewState) renderSide(width int, st styles) []string {
 		switch r.Kind {
 		case '~':
 			if leftHL != "" {
-				leftText = " " + applyBG(ansi.Truncate(leftHL, cellWidth-1, "…"), deletedBG)
+				leftText = " " + applyBG(ansi.Truncate(leftHL, cellWidth-1, "…"), st.deletedBG)
 			} else {
 				leftText = st.oldLine.Render(" " + ansi.Truncate(cleanLine(r.Old), cellWidth-1, "…"))
 			}
 			if rightHL != "" {
-				rightText = " " + applyBG(ansi.Truncate(rightHL, cellWidth-1, "…"), addedBG)
+				rightText = " " + applyBG(ansi.Truncate(rightHL, cellWidth-1, "…"), st.addedBG)
 			} else {
 				rightText = st.newLine.Render(" " + ansi.Truncate(cleanLine(r.New), cellWidth-1, "…"))
 			}
 		case '-':
 			if leftHL != "" {
-				leftText = " " + applyBG(ansi.Truncate(leftHL, cellWidth-1, "…"), deletedBG)
+				leftText = " " + applyBG(ansi.Truncate(leftHL, cellWidth-1, "…"), st.deletedBG)
 			} else {
 				leftText = st.deleted.Render(" " + ansi.Truncate(cleanLine(r.Old), cellWidth-1, "…"))
 			}
@@ -594,7 +595,7 @@ func (p previewState) renderSide(width int, st styles) []string {
 		case '+':
 			leftText = strings.Repeat(" ", cellWidth)
 			if rightHL != "" {
-				rightText = " " + applyBG(ansi.Truncate(rightHL, cellWidth-1, "…"), addedBG)
+				rightText = " " + applyBG(ansi.Truncate(rightHL, cellWidth-1, "…"), st.addedBG)
 			} else {
 				rightText = st.added.Render(" " + ansi.Truncate(cleanLine(r.New), cellWidth-1, "…"))
 			}
@@ -670,11 +671,6 @@ func hlAt(lines []string, n int) string {
 	}
 	return lines[n-1]
 }
-
-const (
-	addedBG   = "\x1b[48;2;22;58;30m"
-	deletedBG = "\x1b[48;2;62;28;30m"
-)
 
 // applyBG keeps token foreground colors while adding a line background. Every
 // SGR reset emitted by the syntax highlighter re-applies the background.

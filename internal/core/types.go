@@ -119,6 +119,15 @@ type ScanProgress struct {
 	Err     error
 }
 
+// WatchPreference is the user-visible change source preference.
+type WatchPreference string
+
+const (
+	WatchFSNotify WatchPreference = "fsnotify"
+	WatchPolling  WatchPreference = "poll"
+	WatchOff      WatchPreference = "off"
+)
+
 // WatchMode describes how the session is watching for changes.
 type WatchMode int
 
