@@ -44,19 +44,23 @@ type Session struct {
 	gitFiles   map[string]struct{}
 	rootFilter *ignore.Matcher
 
-	updates   chan struct{}
-	ctx       context.Context
-	cancel    context.CancelFunc
-	readyCh   chan struct{}
-	eventCh   chan []watch.Event
-	opMu      sync.Mutex
-	started   bool
-	watcher   *watch.Watcher
-	polling   bool
-	pollEvery time.Duration
-	resync    bool
-	closeOnce sync.Once
-	closed    chan struct{}
+	updates     chan struct{}
+	ctx         context.Context
+	cancel      context.CancelFunc
+	readyCh     chan struct{}
+	eventCh     chan []watch.Event
+	opMu        sync.Mutex
+	started     bool
+	watchMu     sync.Mutex
+	watchGen    int
+	watchCancel context.CancelFunc
+	pollCancel  context.CancelFunc
+	watcher     *watch.Watcher
+	polling     bool
+	pollEvery   time.Duration
+	resync      bool
+	closeOnce   sync.Once
+	closed      chan struct{}
 }
 
 func New(opts core.Options) (*Session, error) {
@@ -165,6 +169,7 @@ func New(opts core.Options) (*Session, error) {
 
 func (s *Session) Root() string        { return s.root }
 func (s *Session) GitMode() bool       { return s.opts.GitMode }
+func (s *Session) GitAvailable() bool  { return s.git != nil || s.gitInfo != nil }
 func (s *Session) Store() *store.Store { return s.store }
 
 // Start performs the initial scan and starts watching. It blocks until the
@@ -195,21 +200,9 @@ func (s *Session) Start(ctx context.Context) error {
 	go s.applyLoop()
 	if !s.opts.NoWatch {
 		if s.opts.Poll {
-			s.startPolling()
+			s.startWatch(core.WatchPolling)
 		} else {
-			w, err := watch.Start(s.ctx, watch.Options{
-				Root:     s.root,
-				Debounce: s.opts.Debounce,
-				Filter:   s.watchFilter,
-			})
-			if err != nil {
-				s.recordWarning("fsnotify unavailable, falling back to polling: " + err.Error())
-				s.startPolling()
-			} else {
-				s.watcher = w
-				s.setWatchMode(core.WatchModeFSNotify)
-				go s.watchLoop(w)
-			}
+			s.startWatch(core.WatchFSNotify)
 		}
 	} else {
 		s.setWatchMode(core.WatchModeStopped)
@@ -281,7 +274,152 @@ func (s *Session) applyLoop() {
 	}
 }
 
-func (s *Session) watchLoop(w *watch.Watcher) {
+// startWatch installs the requested change source without resetting the
+// baseline. It is used by Start and by the settings overlay.
+func (s *Session) startWatch(pref core.WatchPreference) {
+	s.watchMu.Lock()
+	s.watchGen++
+	gen := s.watchGen
+	s.watchMu.Unlock()
+
+	switch pref {
+	case core.WatchOff:
+		s.opts.NoWatch = true
+		s.opts.Poll = false
+		s.setWatchMode(core.WatchModeStopped)
+	case core.WatchPolling:
+		s.opts.NoWatch = false
+		s.opts.Poll = true
+		s.startPolling(gen)
+	default:
+		s.opts.NoWatch = false
+		s.opts.Poll = false
+		s.startFSNotify(gen)
+	}
+}
+
+// SetWatch switches the filesystem watcher at runtime. The baseline and the
+// current change set are preserved.
+func (s *Session) SetWatch(pref core.WatchPreference) error {
+	if s.opts.GitMode {
+		return errors.New("watch mode is managed by git mode")
+	}
+	switch pref {
+	case core.WatchFSNotify, core.WatchPolling, core.WatchOff:
+	default:
+		pref = core.WatchFSNotify
+	}
+
+	s.watchMu.Lock()
+	s.watchGen++
+	gen := s.watchGen
+	w := s.watcher
+	s.watcher = nil
+	watchCancel := s.watchCancel
+	s.watchCancel = nil
+	pollCancel := s.pollCancel
+	s.pollCancel = nil
+	s.polling = false
+	s.opts.NoWatch = pref == core.WatchOff
+	s.opts.Poll = pref == core.WatchPolling
+	s.watchMu.Unlock()
+
+	if watchCancel != nil {
+		watchCancel()
+	}
+	if pollCancel != nil {
+		pollCancel()
+	}
+	if w != nil {
+		w.Close()
+	}
+
+	switch pref {
+	case core.WatchOff:
+		s.setWatchMode(core.WatchModeStopped)
+	case core.WatchPolling:
+		s.startPolling(gen)
+	default:
+		s.startFSNotify(gen)
+	}
+	s.notify()
+	return nil
+}
+
+// SetPollInterval updates the polling and git refresh interval. An active
+// polling loop is restarted so the new value takes effect immediately.
+func (s *Session) SetPollInterval(d time.Duration) {
+	if d <= 0 {
+		return
+	}
+	s.mu.Lock()
+	s.pollEvery = d
+	s.mu.Unlock()
+	s.watchMu.Lock()
+	s.opts.PollInterval = d
+	polling := s.polling
+	s.watchMu.Unlock()
+	if polling {
+		_ = s.SetWatch(core.WatchPolling)
+	}
+	s.notify()
+}
+
+func (s *Session) pollInterval() time.Duration {
+	s.mu.RLock()
+	d := s.pollEvery
+	s.mu.RUnlock()
+	if d <= 0 {
+		return time.Second
+	}
+	return d
+}
+
+func (s *Session) startFSNotify(gen int) {
+	ctx, cancel := context.WithCancel(s.ctx)
+	w, err := watch.Start(ctx, watch.Options{
+		Root:     s.root,
+		Debounce: s.opts.Debounce,
+		Filter:   s.watchFilter,
+	})
+	if err != nil {
+		cancel()
+		s.recordWarning("fsnotify unavailable, falling back to polling: " + err.Error())
+		s.startPolling(gen)
+		return
+	}
+
+	s.watchMu.Lock()
+	if gen != s.watchGen {
+		s.watchMu.Unlock()
+		cancel()
+		w.Close()
+		return
+	}
+	s.watcher = w
+	s.watchCancel = cancel
+	s.watchMu.Unlock()
+
+	s.setWatchMode(core.WatchModeFSNotify)
+	go s.watchLoop(ctx, gen, w)
+}
+
+func (s *Session) startPolling(gen int) {
+	s.watchMu.Lock()
+	if gen != s.watchGen {
+		s.watchMu.Unlock()
+		return
+	}
+	ctx, cancel := context.WithCancel(s.ctx)
+	s.pollCancel = cancel
+	s.polling = true
+	s.watchMu.Unlock()
+
+	s.setWatchMode(core.WatchModePolling)
+	go s.pollLoop(ctx)
+}
+
+func (s *Session) watchLoop(ctx context.Context, gen int, w *watch.Watcher) {
 	for {
 		select {
 		case evs, ok := <-w.Events():
@@ -294,12 +432,24 @@ func (s *Session) watchLoop(w *watch.Watcher) {
 				return
 			}
 			s.recordWarning("watcher: " + err.Error())
-			s.startPolling()
-			if s.watcher != nil {
-				s.watcher.Close()
+
+			s.watchMu.Lock()
+			current := gen == s.watchGen && s.watcher == w
+			if current {
+				s.watcher = nil
+				if s.watchCancel != nil {
+					s.watchCancel()
+					s.watchCancel = nil
+				}
 			}
+			s.watchMu.Unlock()
+			if !current {
+				return
+			}
+			w.Close()
+			s.startPolling(gen)
 			return
-		case <-s.ctx.Done():
+		case <-ctx.Done():
 			return
 		}
 	}
@@ -370,8 +520,22 @@ func (s *Session) Close() {
 		if s.cancel != nil {
 			s.cancel()
 		}
-		if s.watcher != nil {
-			s.watcher.Close()
+		s.watchMu.Lock()
+		w := s.watcher
+		s.watcher = nil
+		watchCancel := s.watchCancel
+		s.watchCancel = nil
+		pollCancel := s.pollCancel
+		s.pollCancel = nil
+		s.watchMu.Unlock()
+		if watchCancel != nil {
+			watchCancel()
+		}
+		if pollCancel != nil {
+			pollCancel()
+		}
+		if w != nil {
+			w.Close()
 		}
 		s.setWatchMode(core.WatchModeStopped)
 		remove := !s.opts.KeepCache

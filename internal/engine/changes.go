@@ -461,38 +461,26 @@ func stateEqual(a, b *core.FileState) bool {
 	return a.Size == b.Size && a.ModTime.Equal(b.ModTime)
 }
 
-func (s *Session) startPolling() {
-	s.mu.Lock()
-	if s.polling {
-		s.mu.Unlock()
-		return
-	}
-	s.polling = true
-	s.mu.Unlock()
-	s.setWatchMode(core.WatchModePolling)
-	go s.pollLoop()
-}
-
-func (s *Session) pollLoop() {
+func (s *Session) pollLoop(ctx context.Context) {
 	// The first baseline scan already captures the initial state. Waiting for
 	// it avoids concurrent scans and keeps the polling loop from overwriting
 	// the baseline with a stale rescan.
 	select {
 	case <-s.readyCh:
-	case <-s.ctx.Done():
+	case <-ctx.Done():
 		return
 	}
-	timer := time.NewTimer(s.pollEvery)
+	timer := time.NewTimer(s.pollInterval())
 	defer timer.Stop()
 	for {
 		select {
-		case <-s.ctx.Done():
+		case <-ctx.Done():
 			return
 		case <-timer.C:
 			start := time.Now()
 			s.fullScan("poll")
 			dur := time.Since(start)
-			next := s.pollEvery
+			next := s.pollInterval()
 			if dur > next/2 {
 				next = dur * 2
 			}
@@ -502,7 +490,9 @@ func (s *Session) pollLoop() {
 			if next > 10*time.Second {
 				next = 10 * time.Second
 			}
+			s.mu.Lock()
 			s.pollEvery = next
+			s.mu.Unlock()
 			timer.Reset(next)
 		}
 	}

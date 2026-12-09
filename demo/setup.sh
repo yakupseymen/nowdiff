@@ -52,12 +52,13 @@ git -C "$root" checkout -q -b demo/live
 git -C "$root" add .
 git -C "$root" -c user.name="nowdiff" -c user.email="demo@example.com" commit -qm "demo"
 
-# Bounded writer: appends a new file and keeps modifying a log so the TUI has
-# something to react to while the camera is rolling.
+# Bounded writer: keeps touching a few tracked files so the TUI has several
+# changed files and live hunks to react to while the camera is rolling.
 (
-	for i in 1 2 3 4 5 6 7 8 9 10; do
+	for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25; do
 		printf 'line %s\n' "$i" >>"$root/src/new.txt"
-		printf 'tick %s\n' "$i" >>"$root/ticks.log"
-		sleep 1.1
+		printf '\n// tick %s\n' "$i" >>"$root/src/main.go"
+		printf -- '- update %s\n' "$i" >>"$root/README.md"
+		sleep 1
 	done
 ) >/dev/null 2>&1 &

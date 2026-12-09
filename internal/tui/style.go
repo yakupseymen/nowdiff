@@ -30,47 +30,53 @@ type styles struct {
 	err         lipgloss.Style
 	warn        lipgloss.Style
 	overlay     lipgloss.Style
+	link        lipgloss.Style
 	recent      lipgloss.Style
 	branch      lipgloss.Style
+
+	addedBG   string
+	deletedBG string
 }
 
-func newStyles(colors bool) styles {
+func newStyles(colors bool, th theme) styles {
 	if !colors {
 		lipgloss.SetColorProfile(0)
 	}
-	s := styles{
+	return styles{
 		base:        lipgloss.NewStyle(),
 		dim:         lipgloss.NewStyle().Faint(true),
 		bold:        lipgloss.NewStyle().Bold(true),
 		title:       lipgloss.NewStyle().Bold(true),
-		pane:        lipgloss.NewStyle().Border(lipgloss.NormalBorder()).BorderForeground(lipgloss.Color("240")),
-		paneFocused: lipgloss.NewStyle().Border(lipgloss.NormalBorder()).BorderForeground(lipgloss.Color("62")),
-		selected:    lipgloss.NewStyle().Background(lipgloss.Color("236")).Bold(true),
-		dir:         lipgloss.NewStyle().Foreground(lipgloss.Color("39")),
+		pane:        lipgloss.NewStyle().Border(lipgloss.NormalBorder()).BorderForeground(color(th.border)),
+		paneFocused: lipgloss.NewStyle().Border(lipgloss.NormalBorder()).BorderForeground(color(th.focused)),
+		selected:    lipgloss.NewStyle().Background(color(th.selectedBG)).Bold(true),
+		dir:         lipgloss.NewStyle().Foreground(color(th.dir)),
 		status: map[core.Status]lipgloss.Style{
-			core.StatusModified: lipgloss.NewStyle().Foreground(lipgloss.Color("220")).Bold(true),
-			core.StatusAdded:    lipgloss.NewStyle().Foreground(lipgloss.Color("78")).Bold(true),
-			core.StatusDeleted:  lipgloss.NewStyle().Foreground(lipgloss.Color("203")).Bold(true),
-			core.StatusRenamed:  lipgloss.NewStyle().Foreground(lipgloss.Color("75")).Bold(true),
+			core.StatusModified: lipgloss.NewStyle().Foreground(color(th.modified)).Bold(true),
+			core.StatusAdded:    lipgloss.NewStyle().Foreground(color(th.added)).Bold(true),
+			core.StatusDeleted:  lipgloss.NewStyle().Foreground(color(th.deleted)).Bold(true),
+			core.StatusRenamed:  lipgloss.NewStyle().Foreground(color(th.renamed)).Bold(true),
 		},
-		added:     lipgloss.NewStyle().Foreground(lipgloss.Color("78")),
-		deleted:   lipgloss.NewStyle().Foreground(lipgloss.Color("203")),
-		context:   lipgloss.NewStyle().Foreground(lipgloss.Color("250")),
-		lineNo:    lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
-		addedNo:   lipgloss.NewStyle().Foreground(lipgloss.Color("71")),
-		deletedNo: lipgloss.NewStyle().Foreground(lipgloss.Color("167")),
-		oldLine:   lipgloss.NewStyle().Foreground(lipgloss.Color("210")).Background(lipgloss.Color("52")),
-		newLine:   lipgloss.NewStyle().Foreground(lipgloss.Color("120")).Background(lipgloss.Color("22")),
-		oldNo:     lipgloss.NewStyle().Foreground(lipgloss.Color("167")),
-		newNo:     lipgloss.NewStyle().Foreground(lipgloss.Color("71")),
-		sep:       lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
-		err:       lipgloss.NewStyle().Foreground(lipgloss.Color("203")).Bold(true),
-		warn:      lipgloss.NewStyle().Foreground(lipgloss.Color("220")),
-		overlay:   lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("62")).Padding(0, 1),
-		recent:    lipgloss.NewStyle().Foreground(lipgloss.Color("214")),
-		branch:    lipgloss.NewStyle().Foreground(lipgloss.Color("75")).Bold(true),
+		added:     lipgloss.NewStyle().Foreground(color(th.addedLine)),
+		deleted:   lipgloss.NewStyle().Foreground(color(th.deletedLine)),
+		context:   lipgloss.NewStyle().Foreground(color(th.context)),
+		lineNo:    lipgloss.NewStyle().Foreground(color(th.lineNo)),
+		addedNo:   lipgloss.NewStyle().Foreground(color(th.addedNo)),
+		deletedNo: lipgloss.NewStyle().Foreground(color(th.deletedNo)),
+		oldLine:   lipgloss.NewStyle().Foreground(color(th.oldLineFG)).Background(color(th.oldLineBG)),
+		newLine:   lipgloss.NewStyle().Foreground(color(th.newLineFG)).Background(color(th.newLineBG)),
+		oldNo:     lipgloss.NewStyle().Foreground(color(th.deletedNo)),
+		newNo:     lipgloss.NewStyle().Foreground(color(th.addedNo)),
+		sep:       lipgloss.NewStyle().Foreground(color(th.sep)),
+		err:       lipgloss.NewStyle().Foreground(color(th.err)).Bold(true),
+		warn:      lipgloss.NewStyle().Foreground(color(th.warn)),
+		overlay:   lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(color(th.overlay)).BorderBackground(color(th.modalBG)).Background(color(th.modalBG)).Padding(1, 1),
+		link:      lipgloss.NewStyle().Foreground(color(th.focused)).Bold(true),
+		recent:    lipgloss.NewStyle().Foreground(color(th.recent)),
+		branch:    lipgloss.NewStyle().Foreground(color(th.branch)).Bold(true),
+		addedBG:   bgANSI(th.addedBG),
+		deletedBG: bgANSI(th.deletedBG),
 	}
-	return s
 }
 
 func (s styles) statusStyle(st core.Status) lipgloss.Style {

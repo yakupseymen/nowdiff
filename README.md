@@ -26,6 +26,11 @@ configuration.
   respects `.gitignore`, without requiring a clean tree.
 - **Live updates.** File events are debounced (~180 ms); reverted files
   disappear automatically. No flicker, no manual refresh.
+- **Compact view.** Press `c` to hide the tree and stack only the changed
+  hunks, with context lines and gap markers, in one scrollable pane.
+- **Themes and settings.** Press `s` to change the theme, compact mode,
+  baseline, watch mode, intervals, and more. Preferences are saved for next
+  time.
 - **Branch aware and resizable.** Inside a git repository the header shows the
   current branch, and you can drag the divider to resize the file tree.
 - **Real previews.** Unified and side-by-side diffs, full files, syntax
@@ -94,6 +99,8 @@ The baseline is fixed in git mode, so reset is disabled there.
 | `Tab` | Toggle focus between tree and preview |
 | `f` | Follow the most recently changed file |
 | `a` | Show all files (not only changed ones) |
+| `c` | Toggle compact view (changed hunks only) |
+| `s` | Open settings |
 | `t` | Cycle sort: path → status → changes |
 | `d` | Toggle unified / side-by-side diff |
 | `p` | Toggle full file / diff |
@@ -104,9 +111,48 @@ The baseline is fixed in git mode, so reset is disabled there.
 | `?` | Help |
 | `q` | Quit |
 
-The mouse works too: click to select, scroll the tree or preview, and drag the divider between the panes to resize the sidebar.
+The mouse works too: click to select, scroll the tree or preview, drag the
+divider between the panes to resize the sidebar, and click `settings` or
+`help` in the footer to open them. Modal dialogs keep the current view visible
+behind a dimmed backdrop, so theme changes are previewed live.
 
 When `nowdiff` runs inside a git repository, the current branch is shown in the header in both modes (for example `[main]`). Detached HEAD and non-repository directories simply omit it.
+
+### Settings
+
+Press `s` to open the settings overlay. Use `j`/`k` to move and `←`/`→`
+(or `Enter`) to change a value. Changes apply live and are saved immediately.
+
+| Setting | Values |
+| --- | --- |
+| Theme | `default`, `midnight`, `nord`, `gruvbox`, `solarized` |
+| Compact view | on / off |
+| Baseline | since start / git HEAD |
+| Watch mode | fsnotify / polling / off |
+| Poll / refresh interval | 250ms – 5s |
+| Show all files | on / off |
+| Follow newest | on / off |
+| Preview mode | unified diff / side-by-side / full file |
+
+Themes recolor the whole UI, including syntax highlighting and diff
+backgrounds. Switching the baseline restarts the session and takes a fresh
+snapshot (or a fresh `git HEAD` baseline). Watch mode and the refresh interval
+apply to the running session without losing the current changes.
+
+Settings are stored in `$XDG_CONFIG_HOME/nowdiff/config.json`, or in the
+platform user config directory when `XDG_CONFIG_HOME` is not set (on macOS,
+`~/Library/Application Support/nowdiff/config.json`). Command-line flags take
+precedence over saved settings. The file is written atomically with `0600`
+permissions.
+
+### Compact view
+
+Compact view (`c`) removes the file tree and renders every changed file in a
+single scrollable column. Each file gets its own bordered card with a
+`1/20`-style position counter, status, path, line stats, and size, and only
+changed hunks are shown with three context lines, standard
+`@@ -a,b +c,d @@` headers, and `⋯ N unchanged lines` gap markers. Scroll with
+`j`/`k`, `g`/`G`, and `Ctrl+d`/`Ctrl+u`. Press `c` again to return to the tree.
 
 ### Plain output
 
@@ -150,6 +196,8 @@ Subsequent events look like:
 --no-watch             Do not watch for changes (scan once)
 --poll                 Poll instead of using fsnotify
 --poll-interval D      Polling interval (default 1s)
+--theme NAME           Color theme (default, midnight, nord, gruvbox, solarized)
+--compact              Start in compact view
 --debounce D           Filesystem event debounce (default 180ms)
 --max-content-size N   Maximum file size cached in memory or on disk (2MiB)
 --max-hash-size N      Maximum file size to hash (64MiB)

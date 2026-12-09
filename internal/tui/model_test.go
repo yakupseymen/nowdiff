@@ -5,8 +5,11 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
+	"github.com/yakupseymen/nowdiff/internal/config"
 	"github.com/yakupseymen/nowdiff/internal/core"
+	"github.com/yakupseymen/nowdiff/internal/engine"
 )
 
 func TestClampTreeWidth(t *testing.T) {
@@ -169,5 +172,127 @@ func TestPreviewHeaderStripsTerminalEscapes(t *testing.T) {
 	head := previewHeader(st)
 	if strings.ContainsRune(head, '\x1b') || strings.ContainsRune(head, '\x07') {
 		t.Fatalf("preview header leaked a control character: %q", head)
+	}
+}
+
+func TestFooterClickOpensModal(t *testing.T) {
+	newModel := func() *model {
+		return &model{
+			opts:     Options{Color: false},
+			theme:    themeByName("default"),
+			settings: config.Defaults(),
+			st:       newStyles(false, themeByName("default")),
+			view:     engine.View{},
+			w:        120,
+			h:        30,
+		}
+	}
+
+	m := newModel()
+	_ = m.renderFooter()
+	var settingsHit, helpHit *footerHit
+	for i := range m.footerHits {
+		switch m.footerHits[i].action {
+		case footerSettings:
+			settingsHit = &m.footerHits[i]
+		case footerHelp:
+			helpHit = &m.footerHits[i]
+		}
+	}
+	if settingsHit == nil || helpHit == nil {
+		t.Fatalf("missing footer hits: %+v", m.footerHits)
+	}
+
+	m.handleMouse(tea.MouseMsg{Type: tea.MouseLeft, Button: tea.MouseButtonLeft, X: settingsHit.x0, Y: m.h - 1})
+	if !m.settingsOpen {
+		t.Fatal("settings should open from footer click")
+	}
+
+	m = newModel()
+	_ = m.renderFooter()
+	_ = m.renderFooter()
+	for _, hit := range m.footerHits {
+		if hit.action == footerHelp {
+			m.handleMouse(tea.MouseMsg{Type: tea.MouseLeft, Button: tea.MouseButtonLeft, X: hit.x0, Y: m.h - 1})
+		}
+	}
+	if !m.helpOpen {
+		t.Fatal("help should open from footer click")
+	}
+}
+
+func TestFooterClickIgnoresStatusRow(t *testing.T) {
+	m := &model{
+		opts:     Options{Color: false},
+		theme:    themeByName("default"),
+		settings: config.Defaults(),
+		st:       newStyles(false, themeByName("default")),
+		view:     engine.View{},
+		w:        120,
+		h:        30,
+		status:   "saved",
+	}
+	_ = m.renderFooter()
+	if len(m.footerHits) != 0 {
+		t.Fatalf("status row should not have hits: %+v", m.footerHits)
+	}
+	m.handleMouse(tea.MouseMsg{Type: tea.MouseLeft, Button: tea.MouseButtonLeft, X: 60, Y: m.h - 1})
+	if m.settingsOpen || m.helpOpen {
+		t.Fatal("status row click should not open a modal")
+	}
+}
+
+func TestOverlayModalDimsBackground(t *testing.T) {
+	base := strings.Join([]string{
+		"background line one",
+		"background line two",
+		"background line three",
+		"background line four",
+		"background line five",
+	}, "\n")
+	box := "BOX"
+	out := overlayModal(base, box, 40, 5)
+	if !strings.Contains(out, box) {
+		t.Fatalf("overlay missing box:\n%s", out)
+	}
+	if !strings.Contains(out, "background") {
+		t.Fatalf("overlay lost background:\n%s", out)
+	}
+	if !strings.Contains(out, "\x1b[2m") {
+		t.Fatalf("overlay should dim background:\n%q", out)
+	}
+	if got := len(strings.Split(out, "\n")); got != 5 {
+		t.Fatalf("overlay height = %d", got)
+	}
+}
+
+func TestFooterStatsStayVisible(t *testing.T) {
+	m := &model{
+		opts:     Options{Color: false},
+		theme:    themeByName("default"),
+		settings: config.Defaults(),
+		st:       newStyles(false, themeByName("default")),
+		w:        80,
+		h:        24,
+		view: engine.View{
+			Stats: core.Stats{Modified: 2, Added: 1, Deleted: 0, Renamed: 3, LinesAdded: 2922, LinesDeleted: 178},
+		},
+	}
+	stats, width := m.footerStats()
+	if ansi.StringWidth(stats) != width {
+		t.Fatalf("stats width = %d, actual %d", width, ansi.StringWidth(stats))
+	}
+	if !strings.Contains(stats, "+2922") || !strings.Contains(stats, "-178") {
+		t.Fatalf("stats missing line counts: %q", stats)
+	}
+
+	out := m.renderFooter()
+	for _, want := range []string{"[s] settings", "[?] help", "+2922", "-178", "M2", "R3"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("footer missing %q at width %d:\n%s", want, m.w, out)
+		}
+	}
+	if len(m.footerHits) != 2 {
+		t.Fatalf("footer hits = %+v", m.footerHits)
 	}
 }

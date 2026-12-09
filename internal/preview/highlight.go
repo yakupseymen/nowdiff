@@ -10,8 +10,9 @@ import (
 )
 
 // Highlight tokenizes data for path and returns one ANSI styled string per
-// line. It returns nil when colors are disabled or no lexer matches.
-func Highlight(path string, data []byte, colors bool) []string {
+// line. It returns nil when colors are disabled or no lexer matches. An empty
+// style name selects the default monokai palette.
+func Highlight(path string, data []byte, colors bool, styleName string) []string {
 	if !colors || len(data) == 0 || bytesContainsNUL(data) {
 		return nil
 	}
@@ -20,7 +21,13 @@ func Highlight(path string, data []byte, colors bool) []string {
 		return nil
 	}
 	lexer = chroma.Coalesce(lexer)
-	style := styles.Get("monokai")
+	if styleName == "" {
+		styleName = "monokai"
+	}
+	style := styles.Get(styleName)
+	if style == nil {
+		style = styles.Fallback
+	}
 	iterator, err := lexer.Tokenise(nil, string(data))
 	if err != nil {
 		return nil
